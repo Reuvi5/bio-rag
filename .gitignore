@@ -5,14 +5,12 @@
 *.key
 secrets.json
 
-# data: corpora and run logs are generated, not source.
-# Note "data/*" rather than "data/": git will not descend into an ignored
-# directory, so a "!" exception below only works if the directory itself is
-# not excluded. index.sqlite3 is deliberately committed so a deployment ships
-# with a corpus already built and a visitor can press Run immediately.
-data/*
-!data/.gitkeep
-!data/index.sqlite3
+# data/ is the app's working space: whatever corpus is loaded right now, the
+# index built from it, and the run logs. All generated, none of it source.
+# The demo corpus lives in demo/ instead and is committed. Keeping it out of
+# here is the point: they were the same file once, so running the app locally
+# rewrote the shipped demo and the next push deployed whatever was last tested.
+data/
 
 # python
 __pycache__/

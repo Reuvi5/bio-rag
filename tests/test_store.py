@@ -242,3 +242,51 @@ class TestDocumentRecord:
 
     def test_metadata_defaults_to_empty_dict(self):
         assert make_doc().metadata == {}
+
+
+class TestTextContains:
+    """A cheap existence probe, used to decide whether to prefill the UI."""
+
+    def _fresh(self, tmp_path):
+        from app.store import ChunkStore
+
+        return ChunkStore(tmp_path / "probe.sqlite3")
+
+    def _add(self, handle, embedder, text, doc_id="d1"):
+        from app.chunking import chunk_document
+        from app.store import DocumentRecord
+
+        _, chunks = chunk_document(text, doc_id=doc_id)
+        handle.add_document(
+            DocumentRecord(doc_id=doc_id, title="t", text=text, source_url=""),
+            chunks,
+            embedder.embed_documents([c.text for c in chunks]),
+        )
+
+    def test_false_on_an_empty_index(self, tmp_path):
+        with self._fresh(tmp_path) as handle:
+            assert handle.text_contains("Marlowe") is False
+
+    def test_finds_a_string_and_ignores_case(self, tmp_path, embedder):
+        with self._fresh(tmp_path) as handle:
+            self._add(handle, embedder,
+                      "Rafael Nunez surveyed the mountain roads until 1980.")
+            assert handle.text_contains("Nunez") is True
+            assert handle.text_contains("nunez") is True
+            assert handle.text_contains("Marlowe") is False
+
+    def test_empty_needle_is_false(self, tmp_path, embedder):
+        with self._fresh(tmp_path) as handle:
+            self._add(handle, embedder,
+                      "Rafael Nunez surveyed the mountain roads until 1980.")
+            assert handle.text_contains("") is False
+            assert handle.text_contains("   ") is False
+
+    def test_wildcards_are_literal_not_patterns(self, tmp_path, embedder):
+        """A bare '%' must not match every row."""
+        with self._fresh(tmp_path) as handle:
+            self._add(handle, embedder,
+                      "Rafael Nunez surveyed the mountain roads until 1980.")
+            assert handle.text_contains("%") is False
+            assert handle.text_contains("_") is False
+            assert handle.text_contains("Nunez%") is False

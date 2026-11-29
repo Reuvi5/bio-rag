@@ -263,6 +263,23 @@ class ChunkStore:
         ).fetchone()
         return row is not None
 
+    def text_contains(self, needle: str) -> bool:
+        """Does any chunk contain ``needle``, case-insensitively?
+
+        A cheap existence probe that stops at the first hit, for callers that
+        only need a yes or no and must not walk the whole index to get it.
+        Not a substitute for retrieval or the subject check: it says a string
+        occurs somewhere, nothing about whether a document is *about* it.
+        """
+        needle = (needle or "").strip()
+        if not needle:
+            return False
+        pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        row = self._conn.execute(
+            "SELECT 1 FROM chunks WHERE text LIKE ? ESCAPE '\\' LIMIT 1", (pattern,)
+        ).fetchone()
+        return row is not None
+
     def document_sha(self, doc_id: str) -> str | None:
         row = self._conn.execute(
             "SELECT sha256 FROM documents WHERE doc_id = ?", (doc_id,)

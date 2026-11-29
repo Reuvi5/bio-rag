@@ -1,0 +1,7 @@
+{
+  "person": "Benjamin Franklin",
+  "canary": "What did Benjamin Franklin discover about the Gulf Stream?",
+  "canary_terms": ["gulf stream"],
+  "blurb": "Press the button. It asks 20 standard questions about his life, writes a short biography out of the answers, then checks every sentence against the source it claims to come from. It also asks one trick question on purpose — what he discovered about the Gulf Stream, which this book never mentions. A working system has to answer “not in the sources” rather than fill it in from memory.",
+  "source": "W. C. Bruce, Benjamin Franklin, Self-Revealed, vol. I (1917), public domain."
+}

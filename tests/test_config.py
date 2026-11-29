@@ -160,22 +160,28 @@ class TestOverrides:
             Settings(data_dir=tmp_path).with_overrides(nonsense=1)
 
 
-class TestDefaultPerson:
-    """A deployment that ships a prebuilt index can name its subject."""
+class TestDemoIndex:
+    """A shipped demo corpus, kept apart from the index the app writes to."""
 
-    def test_defaults_to_blank(self, monkeypatch):
-        monkeypatch.delenv("DEFAULT_PERSON", raising=False)
-        assert Settings.from_env(dotenv=None).default_person == ""
+    def test_defaults_to_none(self, monkeypatch):
+        monkeypatch.delenv("DEMO_INDEX", raising=False)
+        assert Settings.from_env(dotenv=None).demo_index is None
 
-    def test_read_from_the_environment_and_trimmed(self, monkeypatch):
-        monkeypatch.setenv("DEFAULT_PERSON", "  Benjamin Franklin  ")
-        assert Settings.from_env(dotenv=None).default_person == "Benjamin Franklin"
+    def test_read_from_the_environment(self, monkeypatch):
+        monkeypatch.setenv("DEMO_INDEX", "  demo/index.sqlite3  ")
+        assert Settings.from_env(dotenv=None).demo_index == Path("demo/index.sqlite3")
 
-    def test_reaches_the_browser(self):
-        """The UI prefills from this, so it has to survive public()."""
-        settings = Settings(default_person="Benjamin Franklin")
-        assert settings.public()["default_person"] == "Benjamin Franklin"
+    def test_blank_is_none_not_a_path_to_nowhere(self, monkeypatch):
+        monkeypatch.setenv("DEMO_INDEX", "   ")
+        assert Settings.from_env(dotenv=None).demo_index is None
 
-    def test_is_not_a_credential(self):
-        settings = Settings(default_person="Benjamin Franklin")
-        assert "Benjamin Franklin" not in settings.secret_values()
+    def test_is_never_the_working_index(self, monkeypatch):
+        """The bug this guards: one file serving as demo and scratch space."""
+        monkeypatch.setenv("DEMO_INDEX", "demo/index.sqlite3")
+        monkeypatch.setenv("BIOWEAVER_DATA", "data")
+        config = Settings.from_env(dotenv=None)
+        assert config.demo_index != config.index_path
+
+    def test_reaches_the_browser_as_a_string(self):
+        assert Settings(demo_index=Path("demo/i.sqlite3")).public()["demo_index"] == "demo/i.sqlite3"
+        assert Settings(demo_index=None).public()["demo_index"] == ""

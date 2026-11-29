@@ -206,6 +206,8 @@ def settings(tmp_path: Path) -> Settings:
         min_coverage=0.4,
         dense_z=3.0,
         data_dir=tmp_path / "data",
+        # Never seed from the repo's demo/ during tests.
+        demo_index=None,
     )
     config.ensure_dirs()
     return config

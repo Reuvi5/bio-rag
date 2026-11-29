@@ -97,12 +97,15 @@ class Settings:
     # paths
     data_dir: Path = Path("data")
 
-    # Prefilled into the UI's Person field when a deployment ships with an
-    # index already built. Without it a visitor meets a populated corpus and an
-    # empty box, and has to guess whose pages are in it. Blank means no
-    # prefill, which is right whenever the corpus is whatever was last
-    # uploaded. The field stays editable either way.
-    default_person: str = ""
+    # A read-only index shipped with the deployment, copied into data_dir on
+    # startup when the working index is empty. It exists so the demo corpus and
+    # the app's scratch space are not the same file: they were, briefly, and
+    # running the app locally silently rewrote the committed demo -- load pages
+    # about somebody else and the next deploy shipped them instead of Franklin.
+    # Seeding happens only at startup, never after "Start over", so clearing
+    # the corpus to upload your own person still leaves an empty index.
+    demo_index: Path | None = None
+
 
     @classmethod
     def from_env(cls, *, dotenv: str | Path | None = ".env") -> "Settings":
@@ -131,7 +134,9 @@ class Settings:
             max_answer_tokens=_env_int("MAX_ANSWER_TOKENS", 700),
             max_story_tokens=_env_int("MAX_STORY_TOKENS", 4000),
             data_dir=Path(os.environ.get("BIOWEAVER_DATA", "data")),
-            default_person=os.environ.get("DEFAULT_PERSON", "").strip(),
+            demo_index=(
+                Path(raw_demo) if (raw_demo := os.environ.get("DEMO_INDEX", "").strip()) else None
+            ),
         )
 
     # -- derived paths -----------------------------------------------------
@@ -179,7 +184,7 @@ class Settings:
             "max_answer_tokens": self.max_answer_tokens,
             "max_story_tokens": self.max_story_tokens,
             "data_dir": str(self.data_dir),
-            "default_person": self.default_person,
+            "demo_index": str(self.demo_index) if self.demo_index else "",
         }
         for name in SECRET_FIELDS:
             out[f"{name}_present"] = bool(getattr(self, name))

@@ -3,6 +3,7 @@
 const CITE = /\[([A-Za-z0-9][A-Za-z0-9_.\-]*::\d{3,6})\]/g;
 const $ = (id) => document.getElementById(id);
 let lastRun = null;
+let demo = { available: false, loaded: false };
 
 function esc(value) {
   return String(value == null ? "" : value)
@@ -36,25 +37,20 @@ async function refreshStatus() {
       : (data.settings || {}).embed_provider || "—";
     $("s-llm").textContent = (data.settings || {}).llm_provider || "—";
     $("s-floor").textContent = (data.gate || {}).effective_dense_floor ?? "—";
-    prefillPerson((data.settings || {}).default_person, corpus.documents ?? 0);
+    // The demo describes itself, in a file shipped beside its index. Deriving
+    // it from env vars here is what told a visitor the demo was missing while
+    // 633 of its documents sat loaded in the index.
+    demo = data.demo || { available: false, loaded: false };
+    if (demo.person) $("demo-person").textContent = demo.person;
+    if (demo.blurb) $("demo-blurb").textContent = demo.blurb;
+    $("demo-pages").textContent = (demo.pages ?? corpus.documents ?? 0).toLocaleString();
+    $("demo-chunks").textContent = (demo.chunks ?? corpus.chunks ?? 0).toLocaleString();
+    $("demo-ready").hidden = !demo.available;
+    $("demo-unavailable").hidden = demo.available;
     renderRuns(data.runs || []);
   } catch (error) {
     console.error(error);
   }
-}
-
-// A deployment can ship with an index already built. Where it does, name the
-// person it was built for, so a visitor is not asked to guess whose pages are
-// already loaded. Only ever fills a blank box, and only while that prebuilt
-// corpus is still the one in the index -- once it is cleared, the field goes
-// back to being the visitor's to fill in.
-function prefillPerson(defaultPerson, documentCount) {
-  const field = $("person");
-  if (!field || !defaultPerson) return;
-  if (field.value.trim() !== "") return;
-  if (field.dataset.touched === "1") return;
-  if (!documentCount) return;
-  field.value = defaultPerson;
 }
 
 function renderRuns(runs) {
@@ -95,70 +91,149 @@ async function pollJob(jobId, barId, labelId) {
 
 /* --------------------------------------------------------------- actions */
 
-async function upload() {
-  const input = $("files");
-  if (!input.files.length) {
-    alert("Choose some files first.");
-    return;
-  }
-  const body = new FormData();
-  for (const file of input.files) body.append("files", file);
-  const button = $("btn-upload");
-  button.disabled = true;
-  try {
-    const result = await api("/api/upload", { method: "POST", body });
-    $("label-ingest").textContent =
-      `uploaded ${result.written} file(s)` + (result.skipped.length ? `, skipped ${result.skipped.length}` : "");
-    await refreshStatus();
-  } catch (error) {
-    $("label-ingest").textContent = `upload failed: ${error.message}`;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function startIngest() {
-  const button = $("btn-ingest");
-  button.disabled = true;
-  try {
-    const started = await api("/api/ingest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ force: false }),
-    });
-    await pollJob(started.job.id, "bar-ingest", "label-ingest");
-    await refreshStatus();
-  } catch (error) {
-    $("label-ingest").textContent = `ingest failed: ${error.message}`;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function startRun() {
-  const button = $("btn-run");
-  const errorBox = $("run-error");
-  errorBox.innerHTML = "";
+// One run, wherever it was started from. The three entry points differ only in
+// what they put in here and which progress bar they draw to.
+async function doRun({ person, canary, terms, bar, label, errorBox, button }) {
+  const box = $(errorBox);
+  box.innerHTML = "";
   button.disabled = true;
   try {
     const started = await api("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        person: $("person").value.trim(),
-        canary_question: $("canary").value.trim(),
-        canary_terms: $("terms").value.split(",").map((t) => t.trim()).filter(Boolean),
+        person,
+        canary_question: canary,
+        canary_terms: terms,
         top_k: Number($("topk").value) || 6,
       }),
     });
-    lastRun = await pollJob(started.job.id, "bar-run", "label-run");
+    lastRun = await pollJob(started.job.id, bar, label);
     renderRun(lastRun);
     await refreshStatus();
+    return lastRun;
   } catch (error) {
-    errorBox.innerHTML = `<div class="error">${esc(error.message)}</div>`;
+    box.innerHTML = `<div class="error">${esc(error.message)}</div>`;
+    throw error;
   } finally {
     button.disabled = false;
   }
+}
+
+function splitTerms(value) {
+  return (value || "").split(",").map((t) => t.trim()).filter(Boolean);
+}
+
+// One button, whatever state the index is in. If somebody has indexed their
+// own pages over the demo, put the demo back first rather than making the
+// visitor find a second button and understand why it is there.
+async function runDemo() {
+  if (!demo.available) return;
+  const button = $("btn-demo");
+  const box = $("demo-error");
+  box.innerHTML = "";
+  if (!demo.person) {
+    box.innerHTML = '<div class="error">the shipped demo has no demo.json saying who it is about</div>';
+    return;
+  }
+  try {
+    if (!demo.loaded) {
+      button.disabled = true;
+      $("label-demo").textContent = "loading the demo corpus…";
+      await api("/api/demo/restore", { method: "POST" });
+      await refreshStatus();
+    }
+    await doRun({
+      person: demo.person,
+      canary: demo.canary || "",
+      terms: demo.canary_terms || [],
+      bar: "bar-demo",
+      label: "label-demo",
+      errorBox: "demo-error",
+      button,
+    });
+  } catch (_) {
+    $("label-demo").textContent = "";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// Upload, index and run, as one press. Clearing first is not a convenience:
+// pages left over from somebody else stay eligible for retrieval, get cited,
+// and the story reads perfectly while describing the wrong person.
+async function runOwn() {
+  const button = $("btn-own");
+  const box = $("own-error");
+  const label = $("label-own");
+  const files = $("files");
+  const person = $("person").value.trim();
+  const canary = $("canary").value.trim();
+
+  box.innerHTML = "";
+  const missing = [];
+  if (!files.files.length) missing.push("choose a file");
+  if (person.length < 2) missing.push("say who the pages are about");
+  if (canary.length < 5) missing.push("name one true thing that is not in the pages");
+  if (missing.length) {
+    box.innerHTML = `<div class="error">Still needed: ${esc(missing.join(", "))}.</div>`;
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    label.textContent = "clearing what was loaded before…";
+    await api("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ corpus: true }),
+    });
+    lastRun = null;
+
+    label.textContent = "uploading…";
+    const body = new FormData();
+    for (const file of files.files) body.append("files", file);
+    const uploaded = await api("/api/upload", { method: "POST", body });
+    if (!uploaded.written) {
+      throw new Error(
+        "nothing was accepted from that upload" +
+        (uploaded.skipped && uploaded.skipped.length
+          ? `; skipped ${uploaded.skipped.length} file(s) of an unsupported type`
+          : "")
+      );
+    }
+    label.textContent = `uploaded ${uploaded.written} file(s), indexing…`;
+
+    const ingestJob = await api("/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ force: false }),
+    });
+    await pollJob(ingestJob.job.id, "bar-own", "label-own");
+
+    await doRun({
+      person,
+      canary,
+      terms: splitTerms($("terms").value),
+      bar: "bar-own",
+      label: "label-own",
+      errorBox: "own-error",
+      button,
+    });
+  } catch (error) {
+    if (!box.innerHTML) box.innerHTML = `<div class="error">${esc(error.message)}</div>`;
+    label.textContent = "stopped";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showMode(mode) {
+  document.querySelectorAll(".mode-tabs [role=tab]").forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.mode === mode));
+  });
+  $("mode-demo").hidden = mode !== "demo";
+  $("mode-own").hidden = mode !== "own";
 }
 
 /* ------------------------------------------------------------- rendering */
@@ -289,7 +364,7 @@ async function loadRun(runId) {
     };
     renderRun(lastRun);
   } catch (error) {
-    $("run-error").innerHTML = `<div class="error">${esc(error.message)}</div>`;
+    $("panel-story").innerHTML = `<div class="error">could not open that run: ${esc(error.message)}</div>`;
   }
 }
 
@@ -330,9 +405,13 @@ async function showChunk(chunkId) {
 
 /* ------------------------------------------------------------------ init */
 
-document.querySelectorAll('[role="tab"]').forEach((tab) => {
+// Scoped to the results tabs. An unscoped '[role=tab]' also catches the mode
+// tabs above, which have no data-tab, and panel-undefined throws on the first
+// click anywhere.
+const RESULT_TABS = '.result-tabs [role="tab"]';
+document.querySelectorAll(RESULT_TABS).forEach((tab) => {
   tab.addEventListener("click", () => {
-    document.querySelectorAll('[role="tab"]').forEach((other) => {
+    document.querySelectorAll(RESULT_TABS).forEach((other) => {
       const selected = other === tab;
       other.setAttribute("aria-selected", String(selected));
       $(`panel-${other.dataset.tab}`).hidden = !selected;
@@ -340,40 +419,18 @@ document.querySelectorAll('[role="tab"]').forEach((tab) => {
   });
 });
 
-async function clearAll() {
-  if (!confirm("Delete every uploaded page and the index, and start over?")) return;
-  const button = $("btn-clear");
-  button.disabled = true;
-  try {
-    const result = await api("/api/reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ corpus: true }),
-    });
-    $("label-ingest").textContent = `cleared ${result.pages_removed} page(s) and the index`;
-    $("bar-ingest").style.width = "0";
-    lastRun = null;
-    $("panel-story").innerHTML =
-      '<p class="empty">Corpus cleared. Upload pages for your person, then ingest.</p>';
-    ["answers", "audit", "canary", "logs"].forEach((name) => { $(`panel-${name}`).innerHTML = ""; });
-    await refreshStatus();
-  } catch (error) {
-    $("label-ingest").textContent = `clear failed: ${error.message}`;
-  } finally {
-    button.disabled = false;
-  }
-}
-
 // Once the visitor has typed here it is theirs, and no later status refresh
 // may put the deployment's default back over the top of it.
 $("person").addEventListener("input", (event) => {
   event.target.dataset.touched = "1";
 });
 
-$("btn-clear").addEventListener("click", clearAll);
-$("btn-upload").addEventListener("click", upload);
-$("btn-ingest").addEventListener("click", startIngest);
-$("btn-run").addEventListener("click", startRun);
+document.querySelectorAll(".mode-tabs [role=tab]").forEach((tab) => {
+  tab.addEventListener("click", () => showMode(tab.dataset.mode));
+});
+$("btn-demo").addEventListener("click", runDemo);
+$("btn-own").addEventListener("click", runOwn);
+
 $("drawer-close").addEventListener("click", () => $("drawer").classList.remove("open"));
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") $("drawer").classList.remove("open");

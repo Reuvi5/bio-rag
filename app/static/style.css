@@ -194,3 +194,96 @@ pre {
 .error { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); font-size: 13.5px; }
 a { color: var(--accent); }
 footer { padding: 0 24px 40px; color: var(--ink-faint); font-size: 12.5px; }
+
+/* --------------------------------------------------- the two entry modes */
+
+.mode-panel { margin-bottom: 18px; }
+
+.mode-tabs { margin-bottom: 18px; }
+
+.mode-tabs [role="tab"] {
+  font-size: 15px;
+  padding: 9px 16px;
+}
+
+.lead {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+
+#mode-demo p,
+#mode-own > .hint {
+  color: var(--ink-soft);
+  line-height: 1.55;
+  max-width: 62ch;
+}
+
+/* Numbered steps: the whole point is that there are three of them and they
+   are in order, so the number does the explaining rather than a paragraph. */
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 18px 42px;
+  border-left: 2px solid var(--line);
+  margin-left: 13px;
+}
+
+.steps > li:last-child { border-left-color: transparent; padding-bottom: 6px; }
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: -14px;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.steps label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.steps input[type="text"],
+.steps input[type="file"] { margin-bottom: 4px; }
+
+.steps .hint { margin-top: 4px; max-width: 58ch; }
+
+#btn-demo, #btn-own { font-size: 15px; padding: 11px 22px; }
+
+/* Everything a first-time reader does not need. Shut by default: the knobs
+   were the loudest thing on the page and the least used. */
+.advanced {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.advanced summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 14px;
+  user-select: none;
+}
+
+.advanced summary:hover { color: var(--ink); }
+
+.advanced[open] summary { margin-bottom: 14px; }

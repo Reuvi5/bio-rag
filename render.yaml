@@ -66,6 +66,13 @@ services:
       - key: DEFAULT_PERSON
         value: Benjamin Franklin
 
+      # The demo corpus, committed at its own path and only ever read. Copied
+      # into BIOWEAVER_DATA at startup when nothing is loaded, which is every
+      # restart on a plan with no disk. "Start over" still empties the index,
+      # so uploading your own person is never mixed with the demo.
+      - key: DEMO_INDEX
+        value: demo/index.sqlite3
+
       - key: TOP_K
         value: "6"
       - key: MIN_DENSE_SCORE

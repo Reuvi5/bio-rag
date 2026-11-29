@@ -407,3 +407,88 @@ class TestSubjectMismatch:
         coverage = header["subject_coverage"]
         assert coverage["subject"] == person
         assert coverage["documents"] == coverage["documents_mentioning_subject"]
+
+
+class TestDemoSeeding:
+    """The shipped demo index and the working index must stay separate files.
+
+    They were one file briefly: the demo was committed at data/index.sqlite3,
+    which is also where the app writes. Ingesting anything locally rewrote the
+    committed demo, and the next push shipped whatever had last been tested
+    instead of the demo corpus.
+    """
+
+    def _demo_file(self, tmp_path, corpus_dir, settings):
+        """A real index, built elsewhere, standing in for the shipped one."""
+        from app.embeddings import HashEmbedder
+        from app.pipeline import ingest
+        from app.store import ChunkStore
+
+        path = tmp_path / "demo" / "index.sqlite3"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with ChunkStore(path) as store:
+            ingest(store, HashEmbedder(dim=256), [corpus_dir], settings=settings)
+        return path
+
+    def test_seeds_an_empty_index(self, tmp_path, settings, corpus_dir):
+        from app.server import seed_index_if_empty
+        from app.store import ChunkStore
+
+        demo = self._demo_file(tmp_path, corpus_dir, settings)
+        seeded = settings.with_overrides(demo_index=demo)
+        assert seed_index_if_empty(seeded) is True
+        with ChunkStore(seeded.index_path) as store:
+            assert store.count_chunks() > 0
+
+    def test_leaves_a_populated_index_alone(self, tmp_path, settings, corpus_dir):
+        """Seeding over a loaded corpus would mix two people in one index."""
+        from app.embeddings import HashEmbedder
+        from app.pipeline import ingest
+        from app.server import seed_index_if_empty
+        from app.store import ChunkStore
+
+        demo = self._demo_file(tmp_path, corpus_dir, settings)
+        seeded = settings.with_overrides(demo_index=demo)
+        with ChunkStore(seeded.index_path) as store:
+            ingest(store, HashEmbedder(dim=256), [corpus_dir], settings=seeded)
+            before = store.count_chunks()
+        assert seed_index_if_empty(seeded) is False
+        with ChunkStore(seeded.index_path) as store:
+            assert store.count_chunks() == before
+
+    def test_no_demo_configured_is_a_no_op(self, settings):
+        from app.server import seed_index_if_empty
+
+        assert seed_index_if_empty(settings.with_overrides(demo_index=None)) is False
+
+    def test_a_missing_demo_file_is_a_no_op(self, settings, tmp_path):
+        from app.server import seed_index_if_empty
+
+        absent = settings.with_overrides(demo_index=tmp_path / "nope" / "index.sqlite3")
+        assert seed_index_if_empty(absent) is False
+
+    def test_restore_puts_the_demo_back_over_a_loaded_corpus(
+        self, tmp_path, settings, corpus_dir
+    ):
+        demo = self._demo_file(tmp_path, corpus_dir, settings)
+        seeded = settings.with_overrides(demo_index=demo)
+        with TestClient(create_app(seeded)) as c:
+            assert c.get("/api/status").json()["demo"]["available"] is True
+            before = c.get("/api/status").json()["corpus"]["chunks"]
+            assert before > 0
+            c.post("/api/reset", json={"corpus": True})
+            assert c.get("/api/status").json()["corpus"]["chunks"] == 0
+            assert c.post("/api/demo/restore").status_code == 200
+            assert c.get("/api/status").json()["corpus"]["chunks"] == before
+
+    def test_restore_404s_when_nothing_shipped(self, settings):
+        with TestClient(create_app(settings.with_overrides(demo_index=None))) as c:
+            assert c.get("/api/status").json()["demo"]["available"] is False
+            assert c.post("/api/demo/restore").status_code == 404
+
+    def test_reset_does_not_reseed(self, tmp_path, settings, corpus_dir):
+        """Clearing to upload your own person must leave the index empty."""
+        demo = self._demo_file(tmp_path, corpus_dir, settings)
+        with TestClient(create_app(settings.with_overrides(demo_index=demo))) as c:
+            c.post("/api/reset", json={"corpus": True})
+            assert c.get("/api/status").json()["corpus"]["chunks"] == 0

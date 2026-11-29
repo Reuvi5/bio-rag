@@ -9,14 +9,74 @@
 <body>
 <header>
   <h1>BioWeaver</h1>
-  <p class="tagline">Upload pages about one person. Chunk, embed, store. Run 20 queries.
-     The story is written only from what came back &mdash; and every sentence is checked against it.</p>
+  <p class="tagline">Give it pages about one person. It writes their life story using
+     <strong>only</strong> those pages, and every sentence has to point at the exact
+     paragraph it came from. If the pages don&rsquo;t say, it answers
+     &ldquo;not in the sources&rdquo; instead of guessing.</p>
 </header>
 
 <main>
-  <section>
-    <div class="panel">
-      <h2><span class="step-num">1</span>Corpus</h2>
+  <section class="panel mode-panel">
+    <div class="tabs mode-tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="demo">Try the demo</button>
+      <button role="tab" aria-selected="false" data-mode="own">Use my own document</button>
+    </div>
+
+    <!-- ------------------------------------------------------ demo mode -->
+    <div id="mode-demo">
+      <div id="demo-ready" hidden>
+        <p class="lead">A 1917 biography of <strong id="demo-person">Benjamin Franklin</strong>
+           is already loaded &mdash; <span id="demo-pages">—</span> pages, split into
+           <span id="demo-chunks">—</span> paragraphs.</p>
+        <p id="demo-blurb"></p>
+        <button id="btn-demo">Run the demo</button>
+        <p class="hint">Takes about a minute. Nothing to fill in.</p>
+      </div>
+      <div id="demo-unavailable" hidden>
+        <p class="lead">This deployment didn&rsquo;t ship a demo corpus.</p>
+        <p>Switch to <strong>Use my own document</strong> and upload pages about anyone.</p>
+      </div>
+      <div class="bar"><span id="bar-demo"></span></div>
+      <p class="job-label" id="label-demo"></p>
+      <div id="demo-error"></div>
+    </div>
+
+    <!-- ------------------------------------------------------- own mode -->
+    <div id="mode-own" hidden>
+      <ol class="steps">
+        <li>
+          <label for="files">Upload pages about one person</label>
+          <input type="file" id="files" multiple>
+          <p class="hint">.txt, .md, .html, .json, .jsonl, or a .zip of them.
+             A saved Wikipedia page works fine.</p>
+        </li>
+        <li>
+          <label for="person">Who are these pages about?</label>
+          <input type="text" id="person" placeholder="Ada Lovelace" value="">
+          <p class="hint">Spell the name the way the pages spell it.</p>
+        </li>
+        <li>
+          <label for="canary">Name one true thing about them that is <em>not</em> in your pages</label>
+          <input type="text" id="canary" placeholder="What was Ada Lovelace's cat called?">
+          <p class="hint">This is the trick question, and it is the real test. The app
+             will be asked it along with the other 20. If it answers anything other than
+             &ldquo;not in the sources&rdquo;, it invented something, and you will see
+             that in the Canary tab.</p>
+        </li>
+      </ol>
+      <button id="btn-own">Upload, index and run</button>
+      <p class="hint">This clears whatever was loaded before, so your person&rsquo;s pages
+         are the only thing in there. Then it chunks, embeds, and runs all 20 questions.
+         A minute or two, depending on how much you upload.</p>
+      <div class="bar"><span id="bar-own"></span></div>
+      <p class="job-label" id="label-own"></p>
+      <div id="own-error"></div>
+    </div>
+
+    <!-- ------------------------------------------------------- advanced -->
+    <details class="advanced">
+      <summary>What&rsquo;s loaded right now, and the knobs</summary>
+
       <dl class="stats" id="stats">
         <dt>documents</dt><dd id="s-docs">—</dd>
         <dt>chunks</dt><dd id="s-chunks">—</dd>
@@ -27,57 +87,42 @@
         <dt>generator</dt><dd id="s-llm">—</dd>
         <dt>dense floor</dt><dd id="s-floor">—</dd>
       </dl>
-      <label for="files">Add pages (.txt, .md, .html, .json, .jsonl, or a .zip of them)</label>
-      <input type="file" id="files" multiple>
-      <button id="btn-upload">Upload</button>
-      <button id="btn-ingest" class="secondary">Chunk &amp; embed</button>
-      <button id="btn-clear" class="secondary">Start over</button>
-      <div class="bar"><span id="bar-ingest"></span></div>
-      <p class="job-label" id="label-ingest"></p>
-      <p class="hint"><strong>Start over</strong> deletes the uploaded pages and the index, so a
-        new person begins with an empty corpus. Leftover pages from someone else would be
-        retrieved and cited for them.</p>
-      <p class="hint">Or build a corpus from the command line:
-        <code>python -m app.cli fetch --person "Ada Lovelace" --pages 400</code></p>
-    </div>
 
-    <div class="panel">
-      <h2><span class="step-num">2</span>Run</h2>
-      <label for="person">Person</label>
-      <input type="text" id="person" placeholder="Ada Lovelace" value="">
-      <label for="canary">Canary question <span style="font-weight:400">(something true that is <em>not</em> in your corpus)</span></label>
-      <input type="text" id="canary" placeholder="something true about them your pages do not mention">
       <label for="terms">Canary keywords to count in the corpus (comma separated)</label>
-      <input type="text" id="terms" placeholder="gravestone, epitaph">
+      <input type="text" id="terms" placeholder="gulf stream">
+      <p class="hint">Proof the trick answer really is absent: these are counted in the
+         corpus and the count is written into the log. Leave blank and the words of the
+         question itself are used.</p>
+
       <label for="topk">Chunks per query</label>
       <input type="number" id="topk" value="6" min="1" max="20">
-      <button id="btn-run">Run the 20 queries</button>
-      <div class="bar"><span id="bar-run"></span></div>
-      <p class="job-label" id="label-run"></p>
-      <div id="run-error"></div>
-    </div>
 
-    <div class="panel">
-      <h2>Past runs</h2>
-      <p class="hint" id="runs-hint">Each run writes a folder of logs: every query, the chunk IDs it
-         retrieved, the exact prompt sent, the reply, and the audit.</p>
-      <table><tbody id="runs"></tbody></table>
-    </div>
+      <p class="hint">From the command line:
+        <code>python -m app.cli fetch --person "Ada Lovelace" --pages 400</code></p>
+    </details>
   </section>
 
   <section class="panel">
-    <div class="tabs" role="tablist">
+    <div class="tabs result-tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="story">Story</button>
       <button role="tab" aria-selected="false" data-tab="answers">20 answers</button>
       <button role="tab" aria-selected="false" data-tab="audit">Audit</button>
       <button role="tab" aria-selected="false" data-tab="canary">Canary</button>
       <button role="tab" aria-selected="false" data-tab="logs">Logs</button>
     </div>
-    <div id="panel-story"><p class="empty">No run yet. Upload a corpus, ingest it, then run.</p></div>
+    <div id="panel-story"><p class="empty">No run yet. Press <strong>Run the demo</strong> above,
+      or upload your own pages.</p></div>
     <div id="panel-answers" hidden></div>
     <div id="panel-audit" hidden></div>
     <div id="panel-canary" hidden></div>
     <div id="panel-logs" hidden></div>
+  </section>
+
+  <section class="panel">
+    <h2>Past runs</h2>
+    <p class="hint" id="runs-hint">Each run writes a folder of logs: every query, the chunk IDs it
+       retrieved, the exact prompt sent, the reply, and the audit.</p>
+    <table><tbody id="runs"></tbody></table>
   </section>
 </main>
 

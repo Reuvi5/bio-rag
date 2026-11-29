@@ -15,6 +15,8 @@ obvious way to get burned by one is path traversal.
 from __future__ import annotations
 
 import io
+import json
+import shutil
 import threading
 import traceback
 import uuid
@@ -156,9 +158,46 @@ def _safe_member_name(name: str) -> str | None:
     return f"{stem}{path.suffix.lower()}"
 
 
+def seed_index_if_empty(settings: Settings) -> bool:
+    """Copy the shipped demo index in, if there is one and nothing is loaded.
+
+    A deployment with no persistent disk starts empty on every restart, so
+    without this a visitor meets "the index is empty: upload a corpus and
+    ingest first" and has to do setup before seeing anything work.
+
+    The demo lives at its own path and is only ever read. Serving it *as* the
+    working index is what this replaces: the two were one file, so ingesting
+    anything locally rewrote the committed demo, and a later push shipped
+    whatever had last been tested.
+
+    Only called at startup. "Start over" must leave the index genuinely empty,
+    or clearing the corpus to upload your own person would quietly reinstate
+    somebody else's pages alongside it -- the contamination the subject check
+    exists to catch.
+    """
+    source = settings.demo_index
+    if source is None:
+        return False
+    source = Path(source)
+    if not source.is_file():
+        return False
+    destination = settings.index_path
+    try:
+        if destination.is_file():
+            with ChunkStore(destination) as store:
+                if store.count_chunks() > 0:
+                    return False
+    except Exception:  # noqa: BLE001 - an unreadable index is one worth replacing
+        pass
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    return True
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.ensure_dirs()
+    seed_index_if_empty(settings)
     jobs = JobManager()
     api = FastAPI(title="BioWeaver", version="1.0.0", docs_url="/api/docs")
     api.state.settings = settings
@@ -204,12 +243,85 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "corpus": stats,
             "corpus_files_on_disk": corpus_files,
+            "demo": _demo_info(settings_now),
             "gate": retriever_gate,
             "settings": settings_now.public(),
             "chunking": stats.get("chunking") if isinstance(stats, dict) else None,
             "runs": RunLog.list_runs(settings_now.logs_dir)[:50],
             "jobs": jobs.recent(),
         }
+
+    @api.post("/api/demo/restore")
+    def demo_restore():
+        """Put the shipped demo corpus back, over whatever is loaded now.
+
+        Without this the demo is a one-way door: index your own pages and the
+        only way back is a restart, which on a host with no persistent disk is
+        the one thing a visitor cannot do.
+        """
+        settings_now = current()
+        if settings_now.demo_index is None or not Path(settings_now.demo_index).is_file():
+            raise HTTPException(404, "this deployment did not ship a demo corpus")
+        destination = settings_now.index_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(settings_now.demo_index), destination)
+        with open_store() as store:
+            stats = store.stats()
+        return {"restored": True, "corpus": stats}
+
+    def _demo_info(settings_now: Settings) -> dict:
+        """What the shipped demo is, read from a file beside its index.
+
+        The demo used to be described by env vars (DEFAULT_PERSON and the
+        rest), which meant a deployment could ship a corpus and still not know
+        whose it was: set DEMO_INDEX but forget DEFAULT_PERSON and the UI
+        announced that the demo was missing while 633 of its documents sat
+        loaded in the index. A corpus that travels with its own description
+        cannot disagree with itself.
+
+        ``loaded`` is a cheap surname probe, not the full subject report,
+        because status is polled while a job runs.
+        """
+        info = {"available": False, "loaded": False, "person": "",
+                "canary": "", "canary_terms": [], "blurb": "",
+                "pages": None, "chunks": None}
+        source = settings_now.demo_index
+        if source is None or not Path(source).is_file():
+            return info
+        info["available"] = True
+        meta_path = Path(source).with_name("demo.json")
+        if meta_path.is_file():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                meta = {}
+            info["person"] = str(meta.get("person", "")).strip()
+            info["canary"] = str(meta.get("canary", "")).strip()
+            terms = meta.get("canary_terms") or []
+            info["canary_terms"] = [str(x).strip() for x in terms if str(x).strip()]
+            info["blurb"] = str(meta.get("blurb", "")).strip()
+        if not info["person"]:
+            return info
+        from .corpus import surname
+
+        needle = surname(info["person"]) or info["person"]
+        if len(needle) < 3:
+            return info
+        try:
+            with open_store() as store:
+                info["loaded"] = store.text_contains(needle)
+        except Exception:  # noqa: BLE001 - a status hint must never 500
+            pass
+        # Counts from the shipped file, not from whatever is loaded now, so the
+        # demo advertises its own size even while another corpus is indexed.
+        try:
+            with ChunkStore(Path(source)) as shipped:
+                stats = shipped.stats()
+            info["pages"] = stats.get("documents")
+            info["chunks"] = stats.get("chunks")
+        except Exception:  # noqa: BLE001
+            pass
+        return info
 
     def _safe_embedder(settings_now: Settings):
         """The configured embedder, falling back to offline rather than 500ing."""
