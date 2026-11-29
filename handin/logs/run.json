@@ -1,0 +1,223 @@
+{
+  "run_id": "2026-11-29T02-32-15Z-benjamin-franklin",
+  "person": "Benjamin Franklin",
+  "started_at": "2026-11-29T02:32:15+00:00",
+  "settings": {
+    "embed_provider": "openai",
+    "embed_model": "text-embedding-3-small",
+    "embed_dim": 1536,
+    "llm_provider": "openai",
+    "llm_model": "gpt-4o-mini",
+    "llm_base_url": "",
+    "embed_base_url": "",
+    "chunk_mode": "paragraph",
+    "chunk_target_words": 220,
+    "chunk_overlap_words": 40,
+    "paragraph_min_words": 15,
+    "paragraph_max_words": 400,
+    "top_k": 6,
+    "min_dense_score": 0.18,
+    "min_coverage": 0.4,
+    "dense_z": 3.0,
+    "max_answer_tokens": 700,
+    "max_story_tokens": 4000,
+    "data_dir": "data",
+    "anthropic_api_key_present": false,
+    "openai_api_key_present": true,
+    "voyage_api_key_present": false
+  },
+  "embedder": {
+    "provider": "openai",
+    "model": "text-embedding-3-small",
+    "dim": 1536
+  },
+  "llm": {
+    "provider": "openai",
+    "model": "gpt-4o-mini"
+  },
+  "corpus": {
+    "documents": 633,
+    "chunks": 1120,
+    "words": 185086,
+    "embedding": {
+      "provider": "openai",
+      "model": "text-embedding-3-small",
+      "dim": 1536
+    },
+    "index_path": "data/index.sqlite3"
+  },
+  "subject_coverage": {
+    "subject": "Benjamin Franklin",
+    "documents": 633,
+    "documents_mentioning_subject": 633,
+    "sources": 1,
+    "enforced": true
+  },
+  "gate": {
+    "min_dense": 0.18,
+    "min_coverage": 0.4,
+    "dense_z": 3.0,
+    "baseline": {
+      "mean": 0.3740569055080414,
+      "std": 0.12793424725532532,
+      "n": 3994
+    },
+    "effective_dense_floor": 0.75786
+  },
+  "queries": [
+    {
+      "id": "q01",
+      "section": "Origins",
+      "text": "Where and when was Benjamin Franklin born?"
+    },
+    {
+      "id": "q02",
+      "section": "Origins",
+      "text": "Where were Benjamin Franklin's parents from, and what did they do?"
+    },
+    {
+      "id": "q03",
+      "section": "Childhood",
+      "text": "What was Benjamin Franklin's childhood like?"
+    },
+    {
+      "id": "q04",
+      "section": "Childhood",
+      "text": "Who were Benjamin Franklin's siblings?"
+    },
+    {
+      "id": "q05",
+      "section": "Education and training",
+      "text": "What schooling or training did Benjamin Franklin have?"
+    },
+    {
+      "id": "q06",
+      "section": "Education and training",
+      "text": "What was Benjamin Franklin's first job?"
+    },
+    {
+      "id": "q07",
+      "section": "Adventures and close calls",
+      "text": "An adventurous story from Benjamin Franklin's life."
+    },
+    {
+      "id": "q08",
+      "section": "Adventures and close calls",
+      "text": "A scary or dangerous moment Benjamin Franklin faced."
+    },
+    {
+      "id": "q09",
+      "section": "Adventures and close calls",
+      "text": "A funny anecdote about Benjamin Franklin."
+    },
+    {
+      "id": "q10",
+      "section": "Failures and hardship",
+      "text": "A time Benjamin Franklin failed or made a serious mistake."
+    },
+    {
+      "id": "q11",
+      "section": "Failures and hardship",
+      "text": "The hardest thing Benjamin Franklin went through."
+    },
+    {
+      "id": "q12",
+      "section": "Marriage and family",
+      "text": "Who did Benjamin Franklin marry, and what was that relationship like?"
+    },
+    {
+      "id": "q13",
+      "section": "Marriage and family",
+      "text": "What about Benjamin Franklin's children?"
+    },
+    {
+      "id": "q14",
+      "section": "Friends and rivals",
+      "text": "Who were Benjamin Franklin's closest friends or mentors?"
+    },
+    {
+      "id": "q15",
+      "section": "Friends and rivals",
+      "text": "Who were Benjamin Franklin's rivals or enemies?"
+    },
+    {
+      "id": "q16",
+      "section": "Work and achievements",
+      "text": "What is Benjamin Franklin best known for?"
+    },
+    {
+      "id": "q17",
+      "section": "Work and achievements",
+      "text": "Something Benjamin Franklin made, invented or discovered."
+    },
+    {
+      "id": "q18",
+      "section": "Places",
+      "text": "Where did Benjamin Franklin travel or live?"
+    },
+    {
+      "id": "q19",
+      "section": "Character",
+      "text": "A habit, hobby or quirk of Benjamin Franklin."
+    },
+    {
+      "id": "q20",
+      "section": "Death and memory",
+      "text": "How did Benjamin Franklin die, and how is Benjamin Franklin remembered?"
+    }
+  ],
+  "queries_run": 20,
+  "queries_refused": 1,
+  "queries_with_no_retrieval": 0,
+  "llm_calls": 20,
+  "unique_chunks_used": 110,
+  "answer_sentence_counts": {
+    "uncited": 10,
+    "unknown_citation": 1,
+    "weak_support": 12,
+    "cited": 44,
+    "refusal": 1,
+    "heading": 0
+  },
+  "answer_claims": 67,
+  "answer_traceable": 56,
+  "answer_trace_rate": 0.8358,
+  "answer_flagged": 23,
+  "story_sections": [
+    "Origins",
+    "Childhood",
+    "Education and training",
+    "Work and achievements",
+    "Marriage and family",
+    "Friends and rivals",
+    "Adventures and close calls",
+    "Failures and hardship",
+    "Places",
+    "Character",
+    "Death and memory"
+  ],
+  "story_claims": 33,
+  "story_traceable": 33,
+  "story_trace_rate": 1.0,
+  "story_flagged": 11,
+  "story_clean": false,
+  "canary": {
+    "question": "What did Benjamin Franklin discover about the Gulf Stream?",
+    "passed": true,
+    "answer": "not in the sources",
+    "corpus_hits": {
+      "gulf stream": 0
+    }
+  },
+  "finished_at": "2026-11-29T02:34:11+00:00",
+  "n_query_records": 20,
+  "files": [
+    "audit.md",
+    "canary.json",
+    "queries.jsonl",
+    "run.json",
+    "story.json",
+    "story.md",
+    "run.json"
+  ]
+}

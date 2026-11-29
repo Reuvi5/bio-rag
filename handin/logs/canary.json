@@ -1,0 +1,43 @@
+{
+  "question": "What did Benjamin Franklin discover about the Gulf Stream?",
+  "answer": "not in the sources",
+  "passed": true,
+  "llm_called": false,
+  "retrieved_chunk_ids": [],
+  "retrieved": [],
+  "corpus_hits": {
+    "gulf stream": 0
+  },
+  "audit": {
+    "label": "canary",
+    "counts": {
+      "uncited": 0,
+      "unknown_citation": 0,
+      "weak_support": 0,
+      "cited": 0,
+      "refusal": 1,
+      "heading": 0
+    },
+    "n_sentences": 1,
+    "n_claims": 0,
+    "trace_rate": 1.0,
+    "support_threshold": 0.35,
+    "clean": true,
+    "flagged_indexes": [],
+    "cited_chunk_ids": [],
+    "unused_chunk_ids": [],
+    "sentences": [
+      {
+        "index": 1,
+        "status": "refusal",
+        "support": 1.0,
+        "citations": [],
+        "unknown_citations": [],
+        "flagged": false,
+        "note": "reported that the sources do not cover this",
+        "text": "not in the sources"
+      }
+    ]
+  },
+  "note": "nothing cleared the relevance gate, so no model was called"
+}
