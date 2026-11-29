@@ -36,10 +36,25 @@ async function refreshStatus() {
       : (data.settings || {}).embed_provider || "—";
     $("s-llm").textContent = (data.settings || {}).llm_provider || "—";
     $("s-floor").textContent = (data.gate || {}).effective_dense_floor ?? "—";
+    prefillPerson((data.settings || {}).default_person, corpus.documents ?? 0);
     renderRuns(data.runs || []);
   } catch (error) {
     console.error(error);
   }
+}
+
+// A deployment can ship with an index already built. Where it does, name the
+// person it was built for, so a visitor is not asked to guess whose pages are
+// already loaded. Only ever fills a blank box, and only while that prebuilt
+// corpus is still the one in the index -- once it is cleared, the field goes
+// back to being the visitor's to fill in.
+function prefillPerson(defaultPerson, documentCount) {
+  const field = $("person");
+  if (!field || !defaultPerson) return;
+  if (field.value.trim() !== "") return;
+  if (field.dataset.touched === "1") return;
+  if (!documentCount) return;
+  field.value = defaultPerson;
 }
 
 function renderRuns(runs) {
@@ -348,6 +363,12 @@ async function clearAll() {
     button.disabled = false;
   }
 }
+
+// Once the visitor has typed here it is theirs, and no later status refresh
+// may put the deployment's default back over the top of it.
+$("person").addEventListener("input", (event) => {
+  event.target.dataset.touched = "1";
+});
 
 $("btn-clear").addEventListener("click", clearAll);
 $("btn-upload").addEventListener("click", upload);

@@ -158,3 +158,24 @@ class TestOverrides:
     def test_unknown_field_is_rejected(self, tmp_path):
         with pytest.raises(TypeError):
             Settings(data_dir=tmp_path).with_overrides(nonsense=1)
+
+
+class TestDefaultPerson:
+    """A deployment that ships a prebuilt index can name its subject."""
+
+    def test_defaults_to_blank(self, monkeypatch):
+        monkeypatch.delenv("DEFAULT_PERSON", raising=False)
+        assert Settings.from_env(dotenv=None).default_person == ""
+
+    def test_read_from_the_environment_and_trimmed(self, monkeypatch):
+        monkeypatch.setenv("DEFAULT_PERSON", "  Benjamin Franklin  ")
+        assert Settings.from_env(dotenv=None).default_person == "Benjamin Franklin"
+
+    def test_reaches_the_browser(self):
+        """The UI prefills from this, so it has to survive public()."""
+        settings = Settings(default_person="Benjamin Franklin")
+        assert settings.public()["default_person"] == "Benjamin Franklin"
+
+    def test_is_not_a_credential(self):
+        settings = Settings(default_person="Benjamin Franklin")
+        assert "Benjamin Franklin" not in settings.secret_values()

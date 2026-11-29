@@ -5,9 +5,14 @@
 *.key
 secrets.json
 
-# data: corpora, indexes and run logs are generated, not source
-data/
+# data: corpora and run logs are generated, not source.
+# Note "data/*" rather than "data/": git will not descend into an ignored
+# directory, so a "!" exception below only works if the directory itself is
+# not excluded. index.sqlite3 is deliberately committed so a deployment ships
+# with a corpus already built and a visitor can press Run immediately.
+data/*
 !data/.gitkeep
+!data/index.sqlite3
 
 # python
 __pycache__/

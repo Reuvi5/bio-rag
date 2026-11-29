@@ -97,6 +97,13 @@ class Settings:
     # paths
     data_dir: Path = Path("data")
 
+    # Prefilled into the UI's Person field when a deployment ships with an
+    # index already built. Without it a visitor meets a populated corpus and an
+    # empty box, and has to guess whose pages are in it. Blank means no
+    # prefill, which is right whenever the corpus is whatever was last
+    # uploaded. The field stays editable either way.
+    default_person: str = ""
+
     @classmethod
     def from_env(cls, *, dotenv: str | Path | None = ".env") -> "Settings":
         if dotenv:
@@ -124,6 +131,7 @@ class Settings:
             max_answer_tokens=_env_int("MAX_ANSWER_TOKENS", 700),
             max_story_tokens=_env_int("MAX_STORY_TOKENS", 4000),
             data_dir=Path(os.environ.get("BIOWEAVER_DATA", "data")),
+            default_person=os.environ.get("DEFAULT_PERSON", "").strip(),
         )
 
     # -- derived paths -----------------------------------------------------
@@ -171,6 +179,7 @@ class Settings:
             "max_answer_tokens": self.max_answer_tokens,
             "max_story_tokens": self.max_story_tokens,
             "data_dir": str(self.data_dir),
+            "default_person": self.default_person,
         }
         for name in SECRET_FIELDS:
             out[f"{name}_present"] = bool(getattr(self, name))

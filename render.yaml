@@ -58,6 +58,14 @@ services:
         value: "400"
 
       # --- retrieval ---
+      # Prefills the UI's Person field. This deployment ships with the
+      # Franklin index committed in the repo, so a visitor meets a loaded
+      # corpus and a named subject rather than an empty box. Uploading pages
+      # for somebody else still works: clear the corpus first, then the field
+      # is theirs to fill in.
+      - key: DEFAULT_PERSON
+        value: Benjamin Franklin
+
       - key: TOP_K
         value: "6"
       - key: MIN_DENSE_SCORE
