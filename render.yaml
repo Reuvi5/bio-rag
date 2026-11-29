@@ -1,35 +1,72 @@
 # Render blueprint. Push this repo, then in Render: New > Blueprint.
-# Set the API keys in the dashboard (Environment > Secret), never in this file.
+#
+# Set OPENAI_API_KEY in the dashboard under Environment, never in this file.
+# It is marked sync:false below, which tells Render to prompt for it instead of
+# reading it from here.
+#
+# PLAN: this uses the free plan, which has no persistent disk. The corpus and
+# index live on an ephemeral filesystem, so a restart empties them and you
+# upload again. That suits a grader who brings their own pages: upload, ingest,
+# run, all in one session. Free instances also sleep after about 15 minutes
+# idle and take roughly a minute to wake.
+#
+# To keep the index between restarts, switch to `plan: starter` (paid) and
+# uncomment the disk block and the BIOWEAVER_DATA=/data override.
 services:
   - type: web
     name: bioweaver
     runtime: python
-    plan: starter          # a free plan has no disk, so the index would not survive
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
-    disk:
-      name: bioweaver-data
-      mountPath: /data
-      sizeGB: 1
+
+    # disk:
+    #   name: bioweaver-data
+    #   mountPath: /data
+    #   sizeGB: 1
+
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+
+      # Where the corpus, index and run logs are written. With no disk this is
+      # inside the ephemeral project directory. With a disk, set it to /data.
       - key: BIOWEAVER_DATA
-        value: /data
+        value: data
+
+      # --- embeddings ---
       - key: EMBED_PROVIDER
-        value: hash         # change to voyage or openai once a key is set
+        value: openai
+      - key: EMBED_MODEL
+        value: text-embedding-3-small
+      - key: EMBED_DIM
+        value: "1536"
+
+      # --- generation ---
       - key: LLM_PROVIDER
-        value: anthropic
+        value: openai
       - key: LLM_MODEL
-        value: claude-sonnet-4-5
-      - key: CHUNK_TARGET_WORDS
-        value: "220"
-      - key: CHUNK_OVERLAP_WORDS
-        value: "40"
+        value: gpt-4o-mini
+
+      # --- chunking: one chunk per paragraph ---
+      - key: CHUNK_MODE
+        value: paragraph
+      - key: PARAGRAPH_MIN_WORDS
+        value: "15"
+      - key: PARAGRAPH_MAX_WORDS
+        value: "400"
+
+      # --- retrieval ---
       - key: TOP_K
         value: "6"
-      - key: ANTHROPIC_API_KEY
-        sync: false         # set this by hand in the dashboard
-      - key: VOYAGE_API_KEY
-        sync: false
+      - key: MIN_DENSE_SCORE
+        value: "0.18"
+      - key: DENSE_Z
+        value: "3.0"
+      - key: MIN_COVERAGE
+        value: "0.4"
+
+      # Prompted for in the dashboard, never stored in the repo.
       - key: OPENAI_API_KEY
         sync: false
