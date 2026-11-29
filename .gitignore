@@ -1,0 +1,24 @@
+# secrets -- never commit these
+.env
+.env.*
+!.env.example
+*.key
+secrets.json
+
+# data: corpora, indexes and run logs are generated, not source
+data/
+!data/.gitkeep
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# os
+.DS_Store

@@ -1,0 +1,35 @@
+# Render blueprint. Push this repo, then in Render: New > Blueprint.
+# Set the API keys in the dashboard (Environment > Secret), never in this file.
+services:
+  - type: web
+    name: bioweaver
+    runtime: python
+    plan: starter          # a free plan has no disk, so the index would not survive
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    disk:
+      name: bioweaver-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: BIOWEAVER_DATA
+        value: /data
+      - key: EMBED_PROVIDER
+        value: hash         # change to voyage or openai once a key is set
+      - key: LLM_PROVIDER
+        value: anthropic
+      - key: LLM_MODEL
+        value: claude-sonnet-4-5
+      - key: CHUNK_TARGET_WORDS
+        value: "220"
+      - key: CHUNK_OVERLAP_WORDS
+        value: "40"
+      - key: TOP_K
+        value: "6"
+      - key: ANTHROPIC_API_KEY
+        sync: false         # set this by hand in the dashboard
+      - key: VOYAGE_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

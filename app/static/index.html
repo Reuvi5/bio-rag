@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioWeaver — a life story from retrieved snippets only</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>BioWeaver</h1>
+  <p class="tagline">Upload pages about one person. Chunk, embed, store. Run 20 queries.
+     The story is written only from what came back &mdash; and every sentence is checked against it.</p>
+</header>
+
+<main>
+  <section>
+    <div class="panel">
+      <h2><span class="step-num">1</span>Corpus</h2>
+      <dl class="stats" id="stats">
+        <dt>documents</dt><dd id="s-docs">—</dd>
+        <dt>chunks</dt><dd id="s-chunks">—</dd>
+        <dt>chunking</dt><dd id="s-chunking">—</dd>
+        <dt>words</dt><dd id="s-words">—</dd>
+        <dt>files on disk</dt><dd id="s-files">—</dd>
+        <dt>embedder</dt><dd id="s-embed">—</dd>
+        <dt>generator</dt><dd id="s-llm">—</dd>
+        <dt>dense floor</dt><dd id="s-floor">—</dd>
+      </dl>
+      <label for="files">Add pages (.txt, .md, .html, .json, .jsonl, or a .zip of them)</label>
+      <input type="file" id="files" multiple>
+      <button id="btn-upload">Upload</button>
+      <button id="btn-ingest" class="secondary">Chunk &amp; embed</button>
+      <button id="btn-clear" class="secondary">Start over</button>
+      <div class="bar"><span id="bar-ingest"></span></div>
+      <p class="job-label" id="label-ingest"></p>
+      <p class="hint"><strong>Start over</strong> deletes the uploaded pages and the index, so a
+        new person begins with an empty corpus. Leftover pages from someone else would be
+        retrieved and cited for them.</p>
+      <p class="hint">Or build a corpus from the command line:
+        <code>python -m app.cli fetch --person "Ada Lovelace" --pages 400</code></p>
+    </div>
+
+    <div class="panel">
+      <h2><span class="step-num">2</span>Run</h2>
+      <label for="person">Person</label>
+      <input type="text" id="person" placeholder="Ada Lovelace" value="">
+      <label for="canary">Canary question <span style="font-weight:400">(something true that is <em>not</em> in your corpus)</span></label>
+      <input type="text" id="canary" placeholder="something true about them your pages do not mention">
+      <label for="terms">Canary keywords to count in the corpus (comma separated)</label>
+      <input type="text" id="terms" placeholder="gravestone, epitaph">
+      <label for="topk">Chunks per query</label>
+      <input type="number" id="topk" value="6" min="1" max="20">
+      <button id="btn-run">Run the 20 queries</button>
+      <div class="bar"><span id="bar-run"></span></div>
+      <p class="job-label" id="label-run"></p>
+      <div id="run-error"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Past runs</h2>
+      <p class="hint" id="runs-hint">Each run writes a folder of logs: every query, the chunk IDs it
+         retrieved, the exact prompt sent, the reply, and the audit.</p>
+      <table><tbody id="runs"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="story">Story</button>
+      <button role="tab" aria-selected="false" data-tab="answers">20 answers</button>
+      <button role="tab" aria-selected="false" data-tab="audit">Audit</button>
+      <button role="tab" aria-selected="false" data-tab="canary">Canary</button>
+      <button role="tab" aria-selected="false" data-tab="logs">Logs</button>
+    </div>
+    <div id="panel-story"><p class="empty">No run yet. Upload a corpus, ingest it, then run.</p></div>
+    <div id="panel-answers" hidden></div>
+    <div id="panel-audit" hidden></div>
+    <div id="panel-canary" hidden></div>
+    <div id="panel-logs" hidden></div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer">
+  <button class="close" id="drawer-close" aria-label="Close">&times;</button>
+  <p class="id" id="drawer-id"></p>
+  <h3 id="drawer-title"></h3>
+  <p class="id" id="drawer-link"></p>
+  <div class="src" id="drawer-text"></div>
+</div>
+
+<footer>
+  Every citation is clickable: it opens the exact stored chunk the sentence claims to come from.
+  Sentences with no citation are flagged in the Audit tab as possible training-data leaks.
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
